@@ -1,0 +1,15 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Build output / artifacts
+build/
+*.dmg
+
+# macOS
+.DS_Store
+
+# Signing material (never commit private keys)
+*.p12
+*.pem
