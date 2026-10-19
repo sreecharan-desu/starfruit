@@ -1,31 +1,35 @@
-# Mac Music Visualizer
+# mac-music-visualizer
 
-A clean, minimal macOS menu-bar app that paints a **system-wide, click-through audio
-visualizer** over your entire screen. Translucent bars radiate inward from all four
-edges and bounce to whatever audio is playing on your Mac — no matter which app you're
+a clean, minimal macos menu-bar app that paints a **system-wide, click-through audio
+visualizer** over your entire screen. translucent bars radiate inward from all four
+edges and bounce to whatever audio is playing on your mac — no matter which app you're
 using — while the center stays clear so it never gets in your way.
 
-Built natively in Swift with AppKit + SwiftUI. System audio is captured with
-**ScreenCaptureKit** and turned into frequency bands with an **Accelerate (vDSP) FFT**.
+built natively in swift with appkit + swiftui. system audio is captured with
+**screencapturekit** and turned into frequency bands with an **accelerate (vdsp) fft**.
 
-## Features
+## features
 
-- **Full-screen ambient overlay** — bars bloom from the top, bottom, left, and right
+- **full-screen ambient overlay** — bars bloom from the top, bottom, left, and right
   edges and fade to fully transparent toward the center.
-- **Reacts to system audio** — anything playing on your Mac (music, video, browser).
-- **Always on top & click-through** — floats above every app and across all Spaces /
+- **reacts to system audio** — anything playing on your mac (music, video, browser).
+- **always on top & click-through** — floats above every app and across all spaces /
   full-screen apps, and never intercepts your clicks.
-- **Menu-bar app** — no Dock icon; toggle visibility, open permission settings, or quit
+- **menu-bar app** — no dock icon; toggle visibility, open permission settings, or quit
   from the waveform status item.
-- **Lightweight** — capped redraw rate and a single-pass renderer to stay easy on the GPU.
-- **Idle breathing** — a soft shimmer when nothing is playing.
+- **lightweight** — capped redraw rate and a single-pass renderer to stay easy on the gpu.
+- **idle breathing** — a soft shimmer when nothing is playing.
 
-## Requirements
+## stack
 
-- macOS 14+ (developed on macOS 26 / Apple Silicon)
-- Swift toolchain (Xcode or Command Line Tools)
+swift · appkit + swiftui · screencapturekit · accelerate (vdsp fft)
 
-## Build & Run
+## requirements
+
+- macos 14+ (developed on macos 26 / apple silicon)
+- swift toolchain (xcode or command line tools)
+
+## run locally
 
 ```bash
 # Build, assemble the .app bundle, code-sign, and launch
@@ -35,30 +39,34 @@ Built natively in Swift with AppKit + SwiftUI. System audio is captured with
 ./make-dmg.sh
 ```
 
-The app is code-signed with a stable self-signed identity (`MacVisualizer Dev`) when
-available, which lets macOS remember the Screen Recording permission across rebuilds.
-If that identity isn't present it falls back to ad-hoc signing.
+the app is code-signed with a stable self-signed identity (`MacVisualizer Dev`) when
+available, which lets macos remember the screen recording permission across rebuilds.
+if that identity isn't present it falls back to ad-hoc signing.
 
-## Screen Recording permission
+## screen recording permission
 
-ScreenCaptureKit needs **Screen Recording** permission to read system audio. On first
+screencapturekit needs **screen recording** permission to read system audio. on first
 run, enable the app under:
 
-**System Settings → Privacy & Security → Screen Recording**
+**system settings → privacy & security → screen recording**
 
 then relaunch.
 
-## Project layout
+## project layout
 
-| File | Purpose |
+| file | purpose |
 | --- | --- |
-| `Sources/MacVisualizer/SystemAudioCapture.swift` | System audio capture via ScreenCaptureKit |
-| `Sources/MacVisualizer/AudioAnalyzer.swift` | vDSP FFT → log-spaced frequency bands |
-| `Sources/MacVisualizer/VisualizerModel.swift` | Shared state + attack/release smoothing |
-| `Sources/MacVisualizer/VisualizerView.swift` | SwiftUI Canvas renderer (4-edge overlay) |
-| `Sources/MacVisualizer/OverlayPanel.swift` | Borderless, transparent, click-through panel |
-| `Sources/MacVisualizer/AppDelegate.swift` | Menu-bar item, panel management, wiring |
+| `Sources/MacVisualizer/SystemAudioCapture.swift` | system audio capture via screencapturekit |
+| `Sources/MacVisualizer/AudioAnalyzer.swift` | vdsp fft → log-spaced frequency bands |
+| `Sources/MacVisualizer/VisualizerModel.swift` | shared state + attack/release smoothing |
+| `Sources/MacVisualizer/VisualizerView.swift` | swiftui canvas renderer (4-edge overlay) |
+| `Sources/MacVisualizer/OverlayPanel.swift` | borderless, transparent, click-through panel |
+| `Sources/MacVisualizer/AppDelegate.swift` | menu-bar item, panel management, wiring |
 
-## License
+## env
 
-Personal project — all rights reserved (for now).
+none.
+
+## license
+
+personal project — all rights reserved (for now).
