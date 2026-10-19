@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .idle:
                 self.setStatusText("stopped")
             case .running:
-                self.setStatusText("listening 🎧")
+                self.setStatusText("listening")
             case .needsPermission:
                 self.setStatusText("needs Screen Recording permission")
                 self.promptForPermission()
