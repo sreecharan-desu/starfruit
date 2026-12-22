@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var idleTimer: Timer?
 
     private var lastBandTime = Date.distantPast
+    private var statusText = "starting…"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusItem()
@@ -55,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let status = NSMenuItem(title: "Status: starting…", action: nil, keyEquivalent: "")
+        let status = NSMenuItem(title: "Status: \(statusText)", action: nil, keyEquivalent: "")
         status.tag = 99
         status.isEnabled = false
         menu.addItem(status)
@@ -76,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setStatusText(_ text: String) {
+        statusText = text
         statusItem?.menu?.item(withTag: 99)?.title = "Status: \(text)"
     }
 
