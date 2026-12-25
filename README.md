@@ -1,4 +1,4 @@
-# mac-music-visualizer
+# starfruit
 
 A macOS menu-bar app that draws a click-through audio visualizer around the edges of your whole screen, reacting to whatever your Mac is playing.
 
