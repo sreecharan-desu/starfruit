@@ -17,6 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test
+        run: swift test
+
       - name: Build disk image
         run: ./make-dmg.sh
 

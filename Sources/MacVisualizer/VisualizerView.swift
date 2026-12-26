@@ -21,7 +21,8 @@ struct VisualizerView: View {
         // full-screen transparent layer at 120Hz is what caused the lag.
         TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            Canvas(opaque: false, rendersAsynchronously: true) { ctx, size in
+            // Synchronous: advance() shares state with the main thread.
+            Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
                 model.advance()
                 let maxDepth = min(size.width, size.height) * 0.11
 
