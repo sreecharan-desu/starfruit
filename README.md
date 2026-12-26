@@ -10,7 +10,7 @@ Swift · AppKit + SwiftUI · ScreenCaptureKit · Accelerate (vDSP FFT)
 
 Download `MacVisualizer.dmg` and `MacVisualizer.dmg.sha256` from [Releases](https://github.com/sreecharan-desu/starfruit/releases/latest), check the hash with `shasum -a 256 -c MacVisualizer.dmg.sha256`, open the disk image, and drag the app into Applications.
 
-Releases are ad-hoc signed, not notarized. On first launch, allow the app under **System Settings → Privacy & Security → Screen Recording** (needed to read system audio), then relaunch or use the Open Anyway prompt.
+Releases are ad-hoc signed, not notarized. If macOS blocks the first launch, open **System Settings → Privacy & Security → Open Anyway**. Then allow the app under **System Settings → Privacy & Security → Screen Recording** (needed to read system audio) and relaunch.
 
 ## Features
 
