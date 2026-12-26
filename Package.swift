@@ -20,6 +20,14 @@ let package = Package(
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("AppKit")
             ]
+        ),
+        .testTarget(
+            name: "MacVisualizerTests",
+            dependencies: ["MacVisualizer"],
+            path: "Tests/MacVisualizerTests",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
         )
     ]
 )

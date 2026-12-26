@@ -2,19 +2,14 @@ import Foundation
 import ScreenCaptureKit
 import CoreMedia
 import AVFoundation
+import os
 
-/// Lightweight file logger so we can inspect capture status even when the app
-/// is launched as a bundle (where stderr isn't easily visible).
+private let captureLog = Logger(subsystem: "com.sree.macvisualizer", category: "capture")
+
+/// Capture status goes to the unified log, which macOS rotates and access-controls:
+/// `log stream --predicate 'subsystem == "com.sree.macvisualizer"'`
 func vizLog(_ message: String) {
-    let line = "[\(Date())] \(message)\n"
-    let path = "/tmp/macviz.log"
-    if let data = line.data(using: .utf8) {
-        if let fh = FileHandle(forWritingAtPath: path) {
-            fh.seekToEndOfFile(); fh.write(data); try? fh.close()
-        } else {
-            try? data.write(to: URL(fileURLWithPath: path))
-        }
-    }
+    captureLog.info("\(message, privacy: .public)")
 }
 
 /// Captures the Mac's system audio output using ScreenCaptureKit and forwards
@@ -29,7 +24,8 @@ final class SystemAudioCapture: NSObject, SCStreamDelegate, SCStreamOutput {
         case failed(String)
     }
 
-    private var stream: SCStream?
+    @MainActor private var stream: SCStream?
+    @MainActor private var gate = CaptureGate()
     private let analyzer = AudioAnalyzer(bandCount: VisualizerModel.bandCount)
     private let sampleQueue = DispatchQueue(label: "com.sree.macvisualizer.audio")
 
@@ -38,26 +34,31 @@ final class SystemAudioCapture: NSObject, SCStreamDelegate, SCStreamOutput {
     /// Called on the main thread whenever capture state changes.
     var onState: ((State) -> Void)?
 
-    private var lastAudioTime = Date.distantPast
-
-    func start() {
-        Task { await self.startCapture() }
+    /// Ignored while a capture is already starting or running.
+    @MainActor func start() {
+        guard let session = gate.start() else { return }
+        Task { await self.startCapture(session) }
     }
 
-    func stop() {
-        guard let stream else { return }
-        self.stream = nil
-        stream.stopCapture { _ in }
+    /// Also cancels a capture that is still starting.
+    @MainActor func stop() {
+        guard gate.isActive else { return }
+        gate.stop()
+        stream?.stopCapture { _ in }
+        stream = nil
         emitState(.idle)
     }
 
-    private func startCapture() async {
+    @MainActor private func startCapture(_ session: Int) async {
         vizLog("startCapture: requesting shareable content…")
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(
                 false, onScreenWindowsOnly: false)
 
+            guard gate.isCurrent(session) else { return }
+
             guard let display = content.displays.first else {
+                gate.stop()
                 emitState(.failed("No display found"))
                 return
             }
@@ -78,10 +79,17 @@ final class SystemAudioCapture: NSObject, SCStreamDelegate, SCStreamOutput {
             let stream = SCStream(filter: filter, configuration: config, delegate: self)
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
             try await stream.startCapture()
+            // stop() may have run while this was suspended.
+            guard gate.isCurrent(session) else {
+                try? await stream.stopCapture()
+                return
+            }
             self.stream = stream
             vizLog("capture started on display \(display.displayID)")
             emitState(.running)
         } catch {
+            guard gate.isCurrent(session) else { return }
+            gate.stop()
             let ns = error as NSError
             vizLog("startCapture error: domain=\(ns.domain) code=\(ns.code) desc=\(ns.localizedDescription)")
             // TCC / permission denials surface here on first run.
@@ -100,12 +108,15 @@ final class SystemAudioCapture: NSObject, SCStreamDelegate, SCStreamOutput {
     // MARK: - SCStreamDelegate
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        emitState(.failed(error.localizedDescription))
+        Task { @MainActor in
+            guard self.stream === stream else { return }
+            self.stream = nil
+            self.gate.stop()
+            self.emitState(.failed(error.localizedDescription))
+        }
     }
 
     // MARK: - SCStreamOutput
-
-    private var bufferCount = 0
 
     func stream(_ stream: SCStream,
                 didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
@@ -114,22 +125,19 @@ final class SystemAudioCapture: NSObject, SCStreamDelegate, SCStreamOutput {
 
         do {
             try sampleBuffer.withAudioBufferList { abl, _ in
-                guard let buffer = abl.first,
-                      let data = buffer.mData else { return }
-                let frameCount = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
-                let ptr = data.assumingMemoryBound(to: Float.self)
-                let samples = UnsafeBufferPointer(start: ptr, count: frameCount)
-
-                bufferCount += 1
-                if bufferCount % 100 == 1 {
-                    var sum: Float = 0
-                    for k in 0..<frameCount { sum += samples[k] * samples[k] }
-                    let rms = frameCount > 0 ? sqrtf(sum / Float(frameCount)) : 0
-                    vizLog("audio #\(bufferCount) ch=\(abl.count) frames=\(frameCount) rms=\(rms)")
+                // Stereo arrives as one buffer per channel; mix all of them so
+                // sound panned to one side still moves the bars.
+                let parts = abl.compactMap { buffer -> Downmix.Part? in
+                    guard let data = buffer.mData else { return nil }
+                    let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
+                    return Downmix.Part(
+                        samples: UnsafeBufferPointer(
+                            start: data.assumingMemoryBound(to: Float.self), count: count),
+                        channels: Int(buffer.mNumberChannels))
                 }
+                let mono = Downmix.mono(parts)
 
-                if let bands = analyzer.process(samples: samples) {
-                    self.lastAudioTime = Date()
+                if let bands = mono.withUnsafeBufferPointer({ analyzer.process(samples: $0) }) {
                     DispatchQueue.main.async { self.onBands?(bands) }
                 }
             }

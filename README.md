@@ -30,6 +30,14 @@ Needs macOS 14+ and the Swift toolchain (Xcode or Command Line Tools).
 
 On first run, allow the app under **System Settings → Privacy & Security → Screen Recording** (needed to read system audio), then relaunch. Builds are signed with a `MacVisualizer Dev` identity if you have one, otherwise ad-hoc.
 
+## Test
+
+```bash
+swift test
+```
+
+Covers the channel mixdown, the FFT band output and start/stop ordering. Capture itself needs Screen Recording permission and is checked by hand.
+
 ## Layout
 
 All code is in `Sources/MacVisualizer/`:
@@ -37,6 +45,8 @@ All code is in `Sources/MacVisualizer/`:
 | File | Purpose |
 | --- | --- |
 | `SystemAudioCapture.swift` | System audio capture |
+| `CaptureGate.swift` | Start/stop bookkeeping for capture |
+| `Downmix.swift` | Channel mixdown to mono |
 | `AudioAnalyzer.swift` | FFT into log-spaced frequency bands |
 | `VisualizerModel.swift` | Shared state and smoothing |
 | `VisualizerView.swift` | Canvas renderer |
