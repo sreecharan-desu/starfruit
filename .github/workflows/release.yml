@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos-app:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build disk image
+        run: ./make-dmg.sh
+
+      - name: Verify disk image
+        run: |
+          hdiutil verify build/MacVisualizer.dmg
+          (cd build && shasum -a 256 MacVisualizer.dmg > MacVisualizer.dmg.sha256 && shasum -a 256 -c MacVisualizer.dmg.sha256)
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [[ "$tag" != v* ]]; then
+            echo "workflow_dispatch on a non-tag ref; skipping release upload."
+            exit 0
+          fi
+          notes="Ad-hoc signed MacVisualizer.dmg, not notarized. On first launch, use System Settings -> Privacy & Security -> Open Anyway."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" build/MacVisualizer.dmg build/MacVisualizer.dmg.sha256 --clobber
+          else
+            gh release create "$tag" build/MacVisualizer.dmg build/MacVisualizer.dmg.sha256 \
+              --title "starfruit ${tag#v}" --notes "$notes"
+          fi

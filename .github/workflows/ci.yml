@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build disk image
+        run: ./make-dmg.sh
+
+      - name: Verify disk image
+        run: |
+          hdiutil verify build/MacVisualizer.dmg
+          (cd build && shasum -a 256 MacVisualizer.dmg > MacVisualizer.dmg.sha256 && shasum -a 256 -c MacVisualizer.dmg.sha256)
+
+      - name: Upload disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: starfruit-${{ github.sha }}
+          path: |
+            build/MacVisualizer.dmg
+            build/MacVisualizer.dmg.sha256
