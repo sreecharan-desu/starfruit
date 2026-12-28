@@ -21,7 +21,7 @@ Releases are ad-hoc signed, not notarized. If macOS blocks the first launch, ope
 
 ## Run it
 
-Needs macOS 14+ and the Swift toolchain (Xcode or Command Line Tools).
+Needs macOS 14+ and a Swift 6 toolchain (Xcode 16 or matching Command Line Tools).
 
 ```bash
 ./build.sh run     # build, sign and launch
@@ -52,6 +52,10 @@ All code is in `Sources/MacVisualizer/`:
 | `VisualizerView.swift` | Canvas renderer |
 | `OverlayPanel.swift` | Transparent click-through panel |
 | `AppDelegate.swift` | Menu-bar item and wiring |
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -10,9 +10,17 @@ on:
 permissions:
   contents: read
 
+# Cancel superseded pull request runs only. Runs on main and tags always finish,
+# so a capacity-delayed run is never replaced by a newer one.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
-    runs-on: macos-latest
+    # Pinned so the Xcode/Swift toolchain does not change when macos-latest moves.
+    # Swift 6 tools, ScreenCaptureKit and hdiutil require macOS, so Linux is not an option.
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +40,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: starfruit-${{ github.sha }}
+          retention-days: 14
+          if-no-files-found: error
           path: |
             build/MacVisualizer.dmg
             build/MacVisualizer.dmg.sha256
