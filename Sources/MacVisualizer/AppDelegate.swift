@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Actions
 
-    @objc private func restartCapture() {
+    @MainActor @objc private func restartCapture() {
         capture.stop()
         capture.start()
     }
