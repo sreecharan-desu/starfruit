@@ -1,8 +1,7 @@
 # Contributing
 
-1. Fork and branch from `main`.
-2. Needs macOS 14+ and Swift 6 tooling (Xcode 16 or matching Command Line Tools).
-3. Run `swift test` before opening a pull request; CI runs the same tests and builds the disk image.
-4. Keep changes focused, and add or update tests in `Tests/MacVisualizerTests` for behavior changes.
+Fork and branch from `main`. Keep changes focused and add regression tests for behavior changes.
 
-Capture itself needs Screen Recording permission and is verified manually: run `./build.sh run` and confirm the overlay reacts to audio.
+- For macOS, use macOS 14+ and Swift 6. Run `swift test`, then `./build.sh run` and grant Screen Recording permission. Check the menu bar, restart capture and confirm playback drives the overlay.
+- For Windows and Linux, follow the [desktop setup](README.md#develop-on-windows-and-linux). Run the Python tests and the smoke test. Linux CI also tests virtual playback and capture restart.
+- Before a release, extract each native package on a clean desktop. Check silence, music, switching playback devices, disconnecting and reconnecting a display, click-through over another app, pause or hide, resume and quit. Confirm the capture process exits and the overlay never takes keyboard focus.

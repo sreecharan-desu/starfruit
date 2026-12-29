@@ -93,7 +93,7 @@ final class SystemAudioCapture: NSObject, SCStreamDelegate, SCStreamOutput {
             let ns = error as NSError
             vizLog("startCapture error: domain=\(ns.domain) code=\(ns.code) desc=\(ns.localizedDescription)")
             // TCC / permission denials surface here on first run.
-            if ns.domain == "com.apple.ScreenCaptureKit.SCStreamErrorDomain" || ns.code == -3801 {
+            if ns.domain == SCStreamErrorDomain && ns.code == -3801 {
                 emitState(.needsPermission)
             } else {
                 emitState(.failed(ns.localizedDescription))

@@ -22,3 +22,9 @@ build/
 # Xcode
 xcuserdata/
 DerivedData/
+
+# Windows and Linux client
+.venv/
+__pycache__/
+dist/
+*.spec

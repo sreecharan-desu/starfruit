@@ -1,92 +1,43 @@
 import SwiftUI
 
-/// Full-screen ambient overlay: translucent bars radiate inward from all four
-/// edges of the screen and fade to fully transparent toward the center, so the
-/// middle of the screen stays clear and usable.
+/// A soft wash of sea glass tapering to lavender at each tip.
 struct VisualizerView: View {
     @ObservedObject var model: VisualizerModel
 
-    // Inward white fade (edge -> center), ending fully transparent.
-    private let edgeShade = Gradient(stops: [
-        .init(color: Color.white.opacity(0.55), location: 0.0),
-        .init(color: Color.white.opacity(0.18), location: 0.5),
-        .init(color: Color.white.opacity(0.0),  location: 1.0)
+    private let shade = Gradient(stops: [
+        .init(color: Color(red: 0.64, green: 0.89, blue: 0.86).opacity(0.38), location: 0),
+        .init(color: Color(red: 0.68, green: 0.78, blue: 0.95).opacity(0.17), location: 0.48),
+        .init(color: Color(red: 0.79, green: 0.73, blue: 0.98).opacity(0), location: 1)
     ])
 
-    private let thickness: CGFloat = 4
-    private let gap: CGFloat = 14
-
     var body: some View {
-        // Cap the redraw at ~30fps to keep the overlay lightweight — a
-        // full-screen transparent layer at 120Hz is what caused the lag.
-        TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            // Synchronous: advance() shares state with the main thread.
+        TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { _ in
             Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
                 model.advance()
-                let maxDepth = min(size.width, size.height) * 0.11
-
-                drawEdge(&ctx, size: size, edge: .bottom, maxDepth: maxDepth, time: t)
-                drawEdge(&ctx, size: size, edge: .top,    maxDepth: maxDepth, time: t)
-                drawEdge(&ctx, size: size, edge: .left,   maxDepth: maxDepth, time: t)
-                drawEdge(&ctx, size: size, edge: .right,  maxDepth: maxDepth, time: t)
+                guard model.smoothed.contains(where: { $0 > 0 }) else { return }
+                let depth = min(72, min(size.width, size.height) * 0.065)
+                for length in [size.width, size.height, size.width, size.height] {
+                    drawEdge(&ctx, length: length, depth: depth)
+                    ctx.translateBy(x: length, y: 0)
+                    ctx.rotate(by: .degrees(90))
+                }
             }
         }
     }
 
-    private enum Edge { case bottom, top, left, right }
-
-    private func drawEdge(_ ctx: inout GraphicsContext, size: CGSize,
-                          edge: Edge, maxDepth: CGFloat, time: TimeInterval) {
-        // Symmetric spectrum: bass in the center of each edge, highs toward corners.
-        let source = model.smoothed
-        guard source.count > 1 else { return }
-        let half = Array(source.prefix(source.count / 2))
-        let base = Array(half.reversed()) + half
-        let m = base.count
-        let idle = !model.isActive
-
-        let horizontal = (edge == .bottom || edge == .top)
-        let length = horizontal ? size.width : size.height
-        let pitch = thickness + gap
-        let n = max(2, Int(length / pitch))
-
-        // Build one combined path for the whole edge (cheap to fill).
-        var combined = Path()
-        for i in 0..<n {
-            let frac = Float(i) / Float(n - 1)
-            let idx = min(m - 1, Int(frac * Float(m - 1)))
-            var level = CGFloat(base[idx])
-            if idle {
-                let breathe = (sin(time * 1.1 + Double(i) * 0.35) * 0.5 + 0.5) * 0.05
-                level = max(level, CGFloat(breathe))
-            }
-            let depth = max(1.5, pow(level, 1.1) * maxDepth)
-            let along = CGFloat(i) * pitch
-
-            let rect: CGRect
-            switch edge {
-            case .bottom: rect = CGRect(x: along, y: size.height - depth, width: thickness, height: depth)
-            case .top:    rect = CGRect(x: along, y: 0, width: thickness, height: depth)
-            case .left:   rect = CGRect(x: 0, y: along, width: depth, height: thickness)
-            case .right:  rect = CGRect(x: size.width - depth, y: along, width: depth, height: thickness)
-            }
-            combined.addRoundedRect(in: rect, cornerSize: CGSize(width: thickness / 2, height: thickness / 2))
+    private func drawEdge(_ ctx: inout GraphicsContext, length: CGFloat, depth: CGFloat) {
+        let count = max(2, Int(length / 16))
+        let levels = SpectrumLayout.levels(model.smoothed, count: count)
+        // Fade each bar over its own height so even short bars have soft tips.
+        for (i, level) in levels.enumerated() {
+            let height = CGFloat(level) * depth
+            guard height > 0.5 else { continue }
+            let x = (CGFloat(i) + 0.5) * length / CGFloat(count)
+            let rect = CGRect(x: x - 2.5, y: -2.5, width: 5, height: height + 2.5)
+            ctx.opacity = min(1, Double(level) * 2)
+            ctx.fill(Path(roundedRect: rect, cornerRadius: 2.5),
+                     with: .linearGradient(shade, startPoint: .zero,
+                                           endPoint: CGPoint(x: 0, y: height)))
         }
-
-        // Inward gradient (opaque at the edge -> transparent toward center).
-        let start: CGPoint
-        let end: CGPoint
-        switch edge {
-        case .bottom: start = CGPoint(x: 0, y: size.height); end = CGPoint(x: 0, y: size.height - maxDepth)
-        case .top:    start = CGPoint(x: 0, y: 0);           end = CGPoint(x: 0, y: maxDepth)
-        case .left:   start = CGPoint(x: 0, y: 0);           end = CGPoint(x: maxDepth, y: 0)
-        case .right:  start = CGPoint(x: size.width, y: 0);  end = CGPoint(x: size.width - maxDepth, y: 0)
-        }
-        let shading = GraphicsContext.Shading.linearGradient(edgeShade, startPoint: start, endPoint: end)
-
-        // Single fill, no per-frame blur — the gradient fade already gives a
-        // soft look without the heavy full-screen blur that caused lag.
-        ctx.fill(combined, with: shading)
     }
 }

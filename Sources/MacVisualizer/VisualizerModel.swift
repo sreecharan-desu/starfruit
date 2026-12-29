@@ -1,5 +1,6 @@
 import Foundation
 import QuartzCore
+import Combine
 
 /// Shared state between the audio pipeline (producer) and the SwiftUI view (consumer).
 ///
@@ -17,33 +18,31 @@ final class VisualizerModel: ObservableObject {
     /// Eased values actually drawn. Mutated inside the render loop.
     private(set) var smoothed = [Float](repeating: 0, count: VisualizerModel.bandCount)
 
-    /// Whether we are currently receiving audio (used to fade to an idle state).
-    @Published var isActive = false
-
     private var lastTick: CFTimeInterval = CACurrentMediaTime()
 
     /// Called (on the main thread) whenever new analysis is available.
     func setTargets(_ values: [Float]) {
         guard values.count == targets.count else { return }
-        targets = values
+        targets = SpectrumLayout.softened(values)
     }
 
     /// Advance the eased values toward the current targets based on elapsed time.
-    /// Fast attack (bars jump up quickly) and slower release (they fall gracefully).
+    /// Ease into transients and let notes trail off gradually.
     func advance() {
         let now = CACurrentMediaTime()
         let dt = min(max(now - lastTick, 0), 1.0 / 30.0)
         lastTick = now
 
-        let attackPerSec: Float = 15.0   // how fast bars rise
-        let releasePerSec: Float = 5.0    // how fast bars fall (slow = calm)
+        let attackPerSec: Float = 6.0
+        let releasePerSec: Float = 2.8
 
         for i in 0..<smoothed.count {
             let target = targets[i]
             let current = smoothed[i]
             let rate = target > current ? attackPerSec : releasePerSec
             let factor = 1 - exp(-rate * Float(dt))
-            smoothed[i] = current + (target - current) * factor
+            let next = current + (target - current) * factor
+            smoothed[i] = next < 0.005 ? 0 : next
         }
     }
 }

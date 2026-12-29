@@ -61,6 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.isEnabled = false
         menu.addItem(status)
 
+        let reconnect = NSMenuItem(title: "Restart Audio Capture",
+                                   action: #selector(restartCapture), keyEquivalent: "r")
+        reconnect.target = self
+        menu.addItem(reconnect)
+
         let openSettings = NSMenuItem(title: "Open Screen Recording Settings…",
                                       action: #selector(openScreenRecordingSettings),
                                       keyEquivalent: "")
@@ -112,7 +117,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.model.setTargets(bands)
             self.lastBandTime = Date()
-            if !self.model.isActive { self.model.isActive = true }
         }
         capture.onState = { [weak self] state in
             guard let self else { return }
@@ -130,13 +134,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// If audio hasn't arrived for a moment, relax bars and switch to idle
-    /// breathing so the strip settles gracefully instead of freezing.
+    /// Fade to transparent if the output stops delivering samples.
     private func startIdleWatchdog() {
         idleTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             guard let self else { return }
             if Date().timeIntervalSince(self.lastBandTime) > 0.35 {
-                if self.model.isActive { self.model.isActive = false }
                 self.model.setTargets([Float](repeating: 0, count: VisualizerModel.bandCount))
             }
         }
@@ -161,6 +163,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Actions
+
+    @objc private func restartCapture() {
+        capture.stop()
+        capture.start()
+    }
 
     @objc private func toggleVisible() {
         isVisible.toggle()

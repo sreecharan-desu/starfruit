@@ -1,0 +1,61 @@
+name: Desktop packages
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install desktop dependencies
+        run: python -m pip install -r desktop/requirements.txt pyinstaller==6.16.0
+      - name: Configure virtual playback on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pulseaudio pulseaudio-utils libxcb-cursor0
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=starfruit_test rate=48000
+          pactl set-default-sink starfruit_test
+          echo STARFRUIT_TEST_SINK=1 >> "$GITHUB_ENV"
+      - name: Run tests and render a frame
+        run: |
+          python -m unittest discover -s desktop -v
+          python desktop/starfruit.py --smoke-test
+      - name: Build and test standalone app
+        run: |
+          python -m PyInstaller --noconfirm --windowed --collect-data soundcard --hidden-import _cffi_backend --name Starfruit desktop/starfruit.py
+          cp LICENSE README.md dist/Starfruit/
+          cd dist
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -c 'import subprocess; subprocess.run(["Starfruit/Starfruit.exe", "--smoke-test"], check=True, timeout=60)'
+            python -m zipfile -c Starfruit-Windows-x64.zip Starfruit
+          else
+            ./Starfruit/Starfruit --smoke-test
+            tar czf Starfruit-Linux-x64.tar.gz Starfruit
+          fi
+          sha256sum Starfruit-* > "checksums-$RUNNER_OS.sha256"
+          sha256sum -c "checksums-$RUNNER_OS.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            dist/Starfruit-*
+            dist/checksums-*

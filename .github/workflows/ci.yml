@@ -17,6 +17,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
   build:
     # Pinned so the Xcode/Swift toolchain does not change when macos-latest moves.
     # Swift 6 tools, ScreenCaptureKit and hdiutil require macOS, so Linux is not an option.

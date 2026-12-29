@@ -14,11 +14,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
   macos-app:
+    needs: desktop
     runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - run: swift test
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: packages
+          merge-multiple: true
 
       - name: Build disk image
         run: ./make-dmg.sh
@@ -37,10 +47,10 @@ jobs:
             echo "workflow_dispatch on a non-tag ref; skipping release upload."
             exit 0
           fi
-          notes="Ad-hoc signed MacVisualizer.dmg, not notarized. On first launch, use System Settings -> Privacy & Security -> Open Anyway."
+          notes="Extract the full Windows or Linux archive before running Starfruit. See README for requirements. Ad-hoc signed MacVisualizer.dmg, not notarized. On first launch, use System Settings -> Privacy & Security -> Open Anyway."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" build/MacVisualizer.dmg build/MacVisualizer.dmg.sha256 --clobber
+            gh release upload "$tag" build/MacVisualizer.dmg build/MacVisualizer.dmg.sha256 packages/* --clobber
           else
-            gh release create "$tag" build/MacVisualizer.dmg build/MacVisualizer.dmg.sha256 \
+            gh release create "$tag" build/MacVisualizer.dmg build/MacVisualizer.dmg.sha256 packages/* \
               --title "starfruit ${tag#v}" --notes "$notes"
           fi
