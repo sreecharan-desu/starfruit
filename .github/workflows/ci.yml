@@ -22,13 +22,19 @@ jobs:
   build:
     # Pinned so the Xcode/Swift toolchain does not change when macos-latest moves.
     # Swift 6 tools, ScreenCaptureKit and hdiutil require macOS, so Linux is not an option.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - name: Test
-        run: swift test
+        run: |
+          if ! swift test > "$RUNNER_TEMP/swift.log" 2>&1; then
+            cat "$RUNNER_TEMP/swift.log"
+            grep 'error:' "$RUNNER_TEMP/swift.log" | sort -u | head -10 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/swift.log"
 
       - name: Build disk image
         run: ./make-dmg.sh

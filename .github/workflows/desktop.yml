@@ -30,13 +30,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pulseaudio pulseaudio-utils libxcb-cursor0
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=starfruit_test rate=48000
+          # Isolate the test monitor from desktop audio policy and idle suspension.
+          pulseaudio -n --daemonize --exit-idle-time=-1 -L module-native-protocol-unix -L 'module-null-sink sink_name=starfruit_test rate=48000'
           pactl set-default-sink starfruit_test
           echo STARFRUIT_TEST_SINK=1 >> "$GITHUB_ENV"
       - name: Run tests and render a frame
         run: |
-          python -m unittest discover -s desktop -v
+          if ! python -m unittest discover -s desktop -v > "$RUNNER_TEMP/tests.log" 2>&1; then
+            cat "$RUNNER_TEMP/tests.log"
+            tail -35 "$RUNNER_TEMP/tests.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/tests.log"
+      - name: Render a frame
+        run: |
           python desktop/starfruit.py --smoke-test
       - name: Build and test standalone app
         run: |
